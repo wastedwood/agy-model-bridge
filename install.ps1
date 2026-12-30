@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [string]$TargetDir = (Join-Path $env:USERPROFILE '.gemini\config\plugins\agy-model-bridge'),
-    [string]$RepoUrl = $(if ($env:AGY_MODEL_BRIDGE_REPO) { $env:AGY_MODEL_BRIDGE_REPO } else { 'https://github.com/zjyzip/agy-model-bridge.git' }),
+    [string]$RepoUrl = $(if ($env:AGY_MODEL_BRIDGE_REPO) { $env:AGY_MODEL_BRIDGE_REPO } else { 'https://github.com/wastedwood/agy-model-bridge.git' }),
     [string]$Branch = 'main',
     [switch]$NoStart
 )

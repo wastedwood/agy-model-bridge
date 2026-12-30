@@ -1246,7 +1246,7 @@ $('save').onclick = () =>
   busy(async () => {
     const before = current;
     const baseUrl = $('baseUrl').value.trim();
-    if (!/^https?:\/\//i.test(baseUrl)) throw new Error('请输入以 https:// 开头的服务商 API 地址（本机网关可用 http://）');
+    if (!/^https?:\/\//i.test(baseUrl)) throw new Error('请输入以 http:// 或 https:// 开头的服务商 API 地址');
     const customHeaders = parseHeadersJson($('providerHeaders').value, '服务商请求头');
     state = await api('save', {
       id: current,

@@ -53,7 +53,7 @@
 ### 安装
 
 ```powershell
-git clone https://github.com/zjyzip/agy-model-bridge.git
+git clone https://github.com/wastedwood/agy-model-bridge.git
 cd agy-model-bridge
 .\install.ps1  # 也可直接运行：node .\manage.mjs setup
 ```
