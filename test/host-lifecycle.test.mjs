@@ -412,3 +412,33 @@ test('shutdown checks runtime identity and distinguishes stale records from reje
   assert.equal((await stopBridgeRuntime({dataDir,fetchImpl:graceful,clearSidebar:async()=>{cleared++}})).wasRunning,true);
   assert.equal(cleared,1);
 });
+
+test('role preflight covers all windows, rejects missing bindings and rechecks after writes',async()=>{
+  const first=pageFixture(),second=pageFixture();
+  const options={externalIds:['agy-native-test'],executorIds:['agy-native-test'],plannerIds:[],officialEndpoint:official};
+  const setupProvider=`
+    var flags={'orchestrator-model-roles':{keyString:'orchestrator-model-roles',payload:{case:'string',value:'{"executors":["official"],"orchestrators":[]}'}}};
+    var roles={stateProvider:{getState:()=>flags,setState:v=>{flags=v},onDidChange:()=>()=>{}}};
+    core.cloudCodeService.getAvailableModels=async()=>rpc.getAvailableModels({forceRefresh:true});
+    var rpc={getAvailableModels:async()=>({models:{official:{}}})};
+  `;
+  runInContext(setupProvider,first.context);
+  runInContext('window.__agyNativeRuntimeBindings={version:3}',second.context);
+  await mockCdp([first,second],async()=>{
+    const inspected=await inspectNative(options.externalIds,options);
+    assert.equal(inspected[1].rolesSynced,false);
+    assert.equal(runInContext('window.__agyNativeRuntimeBindings',second.context),undefined);
+    await assert.rejects(applyNativeEndpoint(local,options),/Orchestrator provider/);
+    assert.equal(runInContext('mutations.length',first.context),0);
+    runInContext(setupProvider+'roles.stateProvider.setState=()=>{}',second.context);
+    await assert.rejects(applyNativeEndpoint(local,options),/角色写入后核验失败/);
+    assert.equal(runInContext('endpoint',first.context),official);
+    runInContext('roles.stateProvider.setState=v=>{flags=v}',second.context);
+    const r=await applyNativeEndpoint(local,options);
+    assert.ok(r.pages.every(p=>p.rolesSynced));
+    assert.ok((await inspectNative(options.externalIds,options)).every(p=>p.rolesSynced));
+    const restored=await removeNativeEndpoint({officialEndpoint:official});
+    assert.ok(restored.pages.every(p=>p.restored));
+    for(const f of [first,second])assert.equal(runInContext('JSON.stringify(flags).includes("agy-native-")',f.context),false);
+  });
+});

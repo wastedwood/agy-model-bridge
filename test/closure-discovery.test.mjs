@@ -4,7 +4,7 @@ import {spawn} from 'node:child_process';
 import {evaluateCdp} from '../lib/native-cdp.mjs';
 import {resolveRendererCapabilities,isUserStatusSlice,resolveModelCache} from '../lib/native-renderer.mjs';
 
-async function fixture(t,{wrapped=false,arrow=false,alias=false,ambiguous=false,decoy=false,opaque=false,cycle=false,missingTable=false,staleCache=false}={}) {
+async function fixture(t,{modern=false,multiple=false,plain=false,wrapped=false,arrow=false,alias=false,ambiguous=false,decoy=false,opaque=false,cycle=false,missingTable=false,staleCache=false}={}) {
  const source=`
  (function(){
   const action=(()=>{const type='userStatus/setUserStatus';function c(payload){if(false)throw Error('prepareAction did not return an object');return{type,payload}}c.type=type;return c})();
@@ -29,8 +29,21 @@ async function fixture(t,{wrapped=false,arrow=false,alias=false,ambiguous=false,
   const roles={stateProvider:{getState:()=>({'orchestrator-model-roles':{keyString:'orchestrator-model-roles',payload:{case:'string',value:'{"executors":[],"orchestrators":[]}'}}}),setState(){},onDidChange(){}}};
   const client={setCloudCodeURL:async()=>{},getCascadeModelConfigData:async()=>state.userStatus.cascadeModelConfigData};
   const core={authService:{_lsClient:client},cloudCodeService:{getAvailableModels:async()=>{if(false){loadModels();roles.stateProvider.getState()}return{models:{official:{}}}}}};
+  if(${modern}){
+    class Provider{
+      constructor(state){this.state=state}
+      getState(){return this.state}
+      setState(value){this.state=value}
+      get onDidChange(){return ()=>({dispose(){}})}
+    }
+    const rpc={getAvailableModels:async()=>({models:{official:{}}})};
+    core.cloudCodeService.getAvailableModels=async()=>rpc.getAvailableModels({forceRefresh:!0});
+    core.projectManagementService={cloudEnabledProvider:${plain}?{}:new Provider(false)};
+    global.instances=[core.projectManagementService.cloudEnabledProvider,new Provider(roles.stateProvider.getState())];
+    if(${multiple})global.instances.push(new Provider(roles.stateProvider.getState()));
+  }
   const anchor={__reactFiber$test:{tag:10,memoizedProps:{value:{core}},return:{tag:10,memoizedProps:{value:{store}},return:null}}};
-  global.window=global;global.document={querySelectorAll:()=>[anchor]};global.__APP_CONFIG__={appVersion:${JSON.stringify(wrapped?'2.42.0':'2.39.0')}};
+  global.window=global;global.document={querySelectorAll:()=>[anchor]};global.__APP_CONFIG__={appVersion:${JSON.stringify(modern?'2.43.1':wrapped?'2.42.0':'2.39.0')}};
   ${staleCache?'global.__agyNativeRuntimeBindings={anchor:store.getState,values:new Map()};':''}
   global.keep=()=>[action,loadModels,modelCache,roles];
   global.checkUnchanged=()=>({reducerCalls,dispatches,accountSame:store.getState()===state});
@@ -55,7 +68,7 @@ for(const wrapped of [false,true])test(`real CDP recovers ${wrapped?'2.42 forwar
  const first=await evaluateCdp(f.target,f.expression,true);
  assert.equal(first.type,'userStatus/setUserStatus');assert.equal(first.count,1);
  assert.equal(first.diagnostics.bindingSource,'closure');assert.equal(first.diagnostics.modelCache,'modelCache');
- assert.equal(await evaluateCdp(f.target,'window.__agyNativeRuntimeBindings.version'),2);
+ assert.equal(await evaluateCdp(f.target,'window.__agyNativeRuntimeBindings.version'),3);
  const again=await evaluateCdp(f.target,f.expression,true);assert.equal(again.type,first.type);
  assert.deepEqual(await evaluateCdp(f.target,'checkUnchanged()'),{reducerCalls:0,dispatches:0,accountSame:true});
 });
@@ -85,3 +98,57 @@ test('closure discovery rejects distinct userStatus reducers instead of choosing
  await assert.rejects(evaluateCdp(f.target,f.expression,true),/未定位到唯一的原生 userStatus reducer 表/);
  assert.deepEqual(await evaluateCdp(f.target,'checkUnchanged()'),{reducerCalls:0,dispatches:0,accountSame:true});
 });
+
+// Observe actual V8 scope handles; emulate Chromium's queryObjects on Node's inspector.
+function traceModernCdp(t) {
+  const Native = globalThis.WebSocket;
+  const outer = new Set(), queried = [], reads = [];
+  globalThis.WebSocket = class extends Native {
+    constructor(url) {
+      super(url);
+      this.addEventListener('message', e => {
+        const {id,result} = JSON.parse(e.data);
+        if (id===this.queryId) {
+          Object.defineProperty(e,'data',{value:JSON.stringify({id,result:{objects:result.result}})});
+        }
+        const props = result?.result;
+        if (!Array.isArray(props)) return;
+        const index = props.findIndex(p=>p.value?.description==='Global');
+        if (index>0 && props[index-1].value?.description==='Closure') outer.add(props[index-1].value.objectId);
+      });
+    }
+    send(text) {
+      const request = JSON.parse(text);
+      if (request.method==='Runtime.getProperties' && outer.has(request.params.objectId)) reads.push(request.params.objectId);
+      if (request.method==='Runtime.queryObjects') {
+        queried.push(request.params.prototypeObjectId);
+        request.method='Runtime.evaluate';
+        request.params={expression:'instances',objectGroup:request.params.objectGroup};
+        this.queryId=request.id;
+      }
+      return super.send(JSON.stringify(request));
+    }
+  };
+  t.after(()=>{globalThis.WebSocket=Native});
+  return {outer,queried,reads};
+}
+
+for (const options of [{},{multiple:true},{plain:true},{ambiguous:true}]) {
+  test('2.43.1 excludes outer bundle scopes and validates provider identity '+JSON.stringify(options),async t=>{
+    const f=await fixture(t,{modern:true,wrapped:true,alias:true,...options});
+    const trace=traceModernCdp(t);
+    if(options.multiple||options.ambiguous) {
+      await assert.rejects(evaluateCdp(f.target,f.expression,true),options.multiple?/Orchestrator provider 存在歧义/:/唯一的原生 userStatus reducer/);
+    } else {
+      const first=await evaluateCdp(f.target,f.expression,true);
+      assert.equal(first.diagnostics.modelCache,'forceRefresh');
+      assert.equal(first.diagnostics.orchestratorProvider,options.plain?null:'@roleProvider0');
+      assert.equal(first.type,'userStatus/setUserStatus');
+      await evaluateCdp(f.target,f.expression,true);
+    }
+    assert.equal(trace.queried.length,options.plain||options.ambiguous?0:1);
+    assert.ok(trace.outer.size>=3);
+    assert.deepEqual(trace.reads,[]);
+    assert.deepEqual(await evaluateCdp(f.target,'checkUnchanged()'),{reducerCalls:0,dispatches:0,accountSame:true});
+  });
+}

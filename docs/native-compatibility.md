@@ -18,10 +18,25 @@
 | 原生服务核心与 RPC | 从界面锚点向上遍历 React Fiber Context Provider；要求唯一的 `authService._lsClient` 服务核心，并检查 `setCloudCodeURL`、`getCascadeModelConfigData`、`cloudCodeService.getAvailableModels` | 拒绝挂载；仅恢复传输时只要求服务核心与端点写入方法 |
 | 状态容器与偏好接口 | Redux store 具备 `getState`、`dispatch`、`subscribe`；可选偏好 provider 的状态包含 `setPrefValue` | 目录操作要求唯一 store；传输恢复不要求 store，偏好接口不是基础定位的必需项 |
 | `userStatus` 更新器 | slice 名称为 `userStatus`，有 `reducer` 函数，action 类型为 `userStatus/setUserStatus` | 挂载要求唯一匹配，不通过试探 dispatch 判断 |
-| 模型目录缓存 | 模型加载函数包含 `getAvailableModels` 与 `fetchedAtMs`、`inFlight`、`result`、`response` 字段访问；沿单参访问函数或加载器内联的 `.get` / `.set` 定位 `WeakMap` | 兼容空缓存，非空时校验条目结构；缺失或多张匹配缓存时拒绝挂载，不按相似条目猜测 |
-| Orchestrator 角色 provider | `stateProvider` 具备 `getState`、`setState`、`onDidChange`，且包含明确的 `orchestrator-model-roles` 字符串条目 | 未授权任何角色时可缺失；授权执行或规划角色时必须命中；多候选歧义拒绝挂载 |
+| 模型目录刷新 | `getAvailableModels` 源码中的模型 RPC 直接传入 `forceRefresh: !0` 或 `true` 时跳过 WeakMap。旧版模型加载函数包含 `getAvailableModels` 与 `fetchedAtMs`、`inFlight`、`result`、`response` 字段访问；沿单参访问函数或加载器内联的 `.get` / `.set` 定位 `WeakMap` | 兼容空缓存，非空时校验条目结构；缺失或多张匹配缓存时拒绝挂载，不按相似条目猜测 |
+| Orchestrator 角色 provider | 直接 Context 实例或包装对象中的 `stateProvider` 具备 `getState`、`setState`、`onDidChange`，且包含明确的 `orchestrator-model-roles` 字符串条目 | 未授权任何角色时可缺失；授权执行或规划角色时必须命中；多候选歧义拒绝挂载 |
 
 缓存定位只检查可见函数源码与对象关系，不调用找到的加载器或访问函数。它能适应符号重命名和辅助函数内联，但不是通用 JavaScript 数据流分析器。
+
+### 2.43.1 的闭包和角色定位
+
+- 顶层词法列表为空时，先核对同一窗口的唯一服务核心和 store。仅对已适配的 2.37–2.42 构建保留旧版外层扫描。其余构建沿 `store.getState`、透明转发函数和组合 reducer 的内层作用域查找，去掉外侧 Script / Module 及最外层闭包后才请求属性。即使刷新特征消失也不回退到巨型闭包。
+- 新路径使用标准 `{type: 'userStatus/setUserStatus', payload}`。切换端点前只向独立的 slice reducer 提供两组输入，要求未知 action 保持原引用，已知 action 接受与当前目录不同的探针目录并保留账号字段。真实目录仍单独预检，探针不派发到 store。
+- Context 没有角色来源时，用 `core.projectManagementService.cloudEnabledProvider` 的专用原型定位同类实例。拒绝 `Object.prototype`，检查原型的读写方法和实例订阅接口，允许订阅接口由 getter 提供。仅对自有 `state` 持有目标角色条目的对象核对 `getState()`。按实例身份去重，授权角色写入前验证两个字符串数组，写入后及巡检时按顺序比对第三方 ID。
+- 闭包绑定缓存 v3 按窗口内的版本、核心对象及 store getter 身份复核。首次原型查询可能需要数秒。已授权但缺失 provider 时丢弃旧绑定以便重试。未调用 `replaceReducer`、`injectMiddleware` 或 `setMendelFlagOverrides`。只包装 RPC 无法保证已经订阅内存状态的模型选择器收到更新。
+
+### 模型选择器核验
+
+2.43.1 的 `TPc` 从 `modelOptions` 和 `groupedModels` 建立强度索引。组中的每项必须能命中 `<组键>-<thinkingSuffix>`，至少两个有效且可用的选项才会生成二级菜单。所有变体的唯一标签都进入首个排序组，选择器按组键折叠，保留第一项位置。当前选项优先，未选中该组时使用 `defaultThinkingSuffix`。宿主关闭思考强度显示或进入 Best of N 模式时，菜单呈现可能不同。
+
+Windows 2.43.1 实测语言服务可直接透传分组。管理端 `native.modelCount` 统计配置模型数，`native.variantCount` 统计原生选项总数，`native.pages[].nativeGroupsReceived` 表示原始配置响应是否符合预期分组。渲染层也会合并和维护外部组，检查编号冲突，并保留官方组。暂停时如果目录或分组残留第三方 ID，清理检查会失败。
+
+本机 DeepSeek V4.1 Flash 的四档进入同一组，中文依次为低、中、高、极高。off 和 minimal 使用自定义文本，none 和 max 可由宿主本地化。只验证了上述四档的实机分组，未向供应商发送生成请求。对任意模型启用菜单前应确认渠道支持的强度范围。
 
 ## 运行模式
 
@@ -32,7 +47,7 @@
 | `transport` | 从 React Context 定位原生端点接口，不依赖登录态、Redux slice、缓存或词法枚举，用于优先恢复官方连接 |
 | `restore` | 官方端点归位后定位 store、reducer 和缓存，以重新读取官方目录并清理第三方扩展 |
 
-完整定位与复核的开销取决于窗口和客户端构建。在已验证基线上，完整定位约一秒，线索复核约 1–2 毫秒；这些是观测值，不是性能保证。角色 provider 若首次扫描尚未加载，后续正式挂载会重新完整发现。
+完整定位与复核的开销取决于窗口和客户端构建。角色 provider 若首次扫描尚未加载，后续正式挂载会重新完整发现。
 
 ## 目录事务与异常恢复
 
@@ -41,7 +56,7 @@
 [native-model-refresh.mjs](../lib/native-model-refresh.mjs) 按以下顺序执行：
 
 1. 核验必要 RPC、store 方法和更新 action，再切换目录读取端点并使已定位的 UI 模型缓存失效。
-2. 读取模型目录，检查格式与已导入模型是否齐全。
+2. 读取模型目录，核对所有已选 ID，拒绝多余或重复的外部模型。恢复官方端点时检查可用模型表和配置列表，任一处残留 `agy-native-*` 均报清理未确认。
 3. 异步读取完成后重新获取最新 `userStatus`，避免使用旧快照覆盖期间到来的官方账号或额度刷新。
 4. 使用独立合并对象交给原生 reducer 预演，检查非目录业务字段引用、序列化指纹及模型 ID 顺序。正式 dispatch 另建 payload，避免复用被 reducer 写入 Symbol 标记或被 Immer 冻结的对象。
 5. 提交后再次核对这些不变量，异常时尝试撤回目录提交并恢复官方端点；恢复不能确认时明确报错，不将其当作清理成功。
@@ -82,18 +97,18 @@
 | 字段 | 含义 |
 | --- | --- |
 | `appVersion` | 客户端报告的版本 |
-| `resolver` | 定位机制标识，目前为 `semantic-runtime-v1` |
+| `resolver` | 定位机制标识，目前为 `semantic-runtime-v2` |
 | `discovery` | `full` 表示完整发现，`validated-hints` 表示线索复核 |
 | `attachError` | 本次定位发现的基础挂载阻塞；`null` 表示这些前置检查通过，不等于后续 RPC 或工具往返已验证 |
 | `userStatusSlice` | 发现的账号 slice 绑定名称 |
 | `orchestratorProvider` | 角色 provider 名称；没有候选时可为 `null` |
-| `modelCache` | 模型缓存绑定名称 |
+| `modelCache` | 旧版模型缓存绑定名称或 `forceRefresh`，后者无需清理 WeakMap |
 | `modelLoader` | 模型加载函数名称 |
 | `modelCacheAccessor` | 缓存访问函数名称，内联时可与 `modelLoader` 相同 |
 | `lexicalBindings` | 本次定位使用的绑定名称数，闭包路径下为候选名称数 |
 | `bindingSource` | `global` 为顶层枚举，`closure` 为顶层列表为空时从 provider 闭包中发现 |
 
-摘要记录最近一次成功挂载的定位结果，不应据此假定每次巡检都已刷新。首次挂载失败时可能没有 `pages` 摘要，应优先查看 `native.error`；特定角色授权还要求对应 provider 可用。
+`native.pages[].rolesSynced` 记录角色写入后读回的校验结果。摘要记录最近一次成功挂载的定位结果，不应据此假定每次巡检都已刷新。首次挂载失败时可能没有 `pages` 摘要，应优先查看 `native.error`；特定角色授权还要求对应 provider 可用。
 
 客户端升级后若拒绝挂载：
 
@@ -114,5 +129,7 @@
 实机只读审计会短暂切换挂载状态，应在没有活跃生成或待审批工具轮次时执行；其端点检查核对的是渲染层钩子记录值，无法独立读取 `language_server` 进程内部路由，也不模拟活动生成期内的后台认证刷新。动态额度重置时间与倒计时描述需与余额、上限分别判断。部分宿主构建的 `remoteCascadeModelConfigOverride.clientModelConfigs[].quotaInfo.resetTime` 也包含动态时钟：无生成审计仅把其中格式有效的 `seconds` / `nanos` 变化单独记录在 `accountQuotaResetChangedFieldPaths`；字段删除、类型变化、余额、上限、模型权限和其他账号差异仍会失败。生产目录事务的账号引用与指纹检查保持精确比较，不排除这些字段。
 
 已确认的实机无生成审计基线涵盖 **Windows Antigravity 2.37.0–2.40.0 与 2.42.0**（`2.41.0` 经正常使用确认兼容，未单独归档只读审计；覆盖 HTTPS 与 HTTP 两种主窗口协议，以及顶层词法与闭包两种定位路径），验证了从空定位缓存重新发现、目录挂载与重复挂载、空闲自动归位官方端点、暂停卸载恢复，以及保留最新 `quotaInfo` 下的额度余额与上限一致性。守护进程失联后的渲染层自愈、活动期认证刷新下的端点重申与多窗口并发协调由故障注入与离线回环模拟回归覆盖；真实长会话及工具往返表现仍以实际生成验证为准，不将已测版本的只读审计扩大为所有未来宿主版本或所有第三方上游模型的兼容保证。
+
+**Windows Antigravity 2.43.1** 已单独核验本机单窗口挂载、模型目录与排序、执行角色授权和规划角色未授权，以及模型选择器订阅结果。挂载后只读比对官方账号非目录状态、官方模型 ID 顺序与官方角色列表均一致。该次核验不覆盖活动会话中的卸载、真实第三方生成或工具往返。恢复与拒绝残留目录的行为另有离线测试。
 
 若未来客户端继续改变闭包包装、改写缓存结构、替换 React provider 层次或变更 RPC / slice 契约，需要依据实际结构适配；语义定位不保证任意内部重构都能自动兼容。

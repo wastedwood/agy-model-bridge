@@ -8,7 +8,7 @@
 <title>模型连接</title>
 <style>
 :root{
-  --mb-font-ui:"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mb-font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   --mb-font-mono:"JetBrains Mono","Cascadia Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
   --mb-ease-spring:cubic-bezier(.32,.72,0,1);
   --mb-fs-display:28px;
@@ -1300,6 +1300,100 @@ input[type="range"]:disabled{
   .metric-tile,.metric-tile:first-child{padding:12px 0 0;border-left:0;border-top:1px solid var(--mb-stroke-soft)}
   .metric-tile:first-child{border-top:0;padding-top:0}
 }
+/* Inset settings groups and keyboard affordances */
+html[data-theme="light"],html[data-theme="light"] body{
+  --mb-bg:#f2f3f7;--mb-surface-2:#f1f2f6;--mb-input-bg:#fff;
+  --mb-stroke:rgba(25,35,60,.14);--mb-stroke-soft:rgba(25,35,60,.09);
+  --mb-primary-bg:#0068d7;--mb-primary-hover:#005abc;--mb-accent:#0063c9;
+  --mb-switch-on:#299f54;--mb-switch-off:#b3b7c0;--mb-text-muted:#5c616c;
+  --mb-ok:#16783c;--mb-err:#bd3029;--mb-warn:#995000;
+  --mb-selected-bg:#eaf3ff;--mb-selected-stroke:#3987df;
+  --mb-shadow-card:0 1px 3px #1523400a,0 0 0 .5px #15234012;
+  --mb-shadow-pill:0 1px 3px #1b273923,0 0 0 .5px #1b27390a;
+}
+html[data-theme="dark"],html[data-theme="dark"] body{
+  --mb-bg:#1c1c1e;--mb-surface:#2c2c2e;--mb-surface-2:#39393d;
+  --mb-surface-3:#444448;--mb-surface-hover:#505056;--mb-input-bg:#242426;
+  --mb-primary-bg:#096bd6;--mb-primary-ink:white;--mb-primary-hover:#0576ea;--mb-accent:#79baff;
+  --mb-switch-on:#30b95d;--mb-switch-off:#646468;--mb-switch-thumb-on:white;--mb-switch-thumb-off:white;
+  --mb-stroke:#ffffff24;--mb-stroke-soft:#ffffff18;--mb-stroke-strong:#ffffff45;
+  --mb-text-muted:#bcbcc4;--mb-ok:#64df89;--mb-err:#ff8983;--mb-warn:#ffbc5e;
+  --mb-pill-bg:#56565b;--mb-pill-stroke:#ffffff0d;
+  --mb-selected-bg:#203c5e;--mb-selected-stroke:#5097ee;
+  --mb-shadow-card:0 1px 4px #0002,inset 0 .5px #ffffff12;
+}
+body,button,input,select,textarea{font-variant-numeric:tabular-nums}
+body{line-height:1.48}
+main,.view-stack{gap:16px}
+.hero{padding:3px 1px;gap:8px}
+.hero-left{gap:10px}
+.hero-brand h1{font-size:19px;letter-spacing:-.03em}
+.brand-icon,.service-icon{display:grid;place-items:center;background:linear-gradient(155deg,#56b2ff,#0066e4);color:white;border-radius:8px;width:29px;height:29px;flex:none;box-shadow:inset 0 1px #ffffff42,0 1px 3px #1265bc21}
+.service-icon{background:linear-gradient(150deg,#a081ff,#6651de)}
+.brand-icon svg,.service-icon svg{width:19px;height:19px}
+.card,.provider-card{border-color:transparent;border-radius:16px;padding:16px}
+.btn,.btn.sm{border-radius:8px;min-height:30px}
+.btn:not(.primary,.danger,.ghost,.icon){border-color:transparent;background:var(--mb-surface-2)}
+.btn:not(.primary,.danger):hover:not(:disabled){background:var(--mb-surface-3)}
+.btn.ghost,.link-btn,.btn.ghost:hover{color:var(--mb-accent)}
+.tabs{border-color:transparent;border-radius:10px;height:33px;background:color-mix(in srgb,var(--mb-text) 8%,transparent)}
+.tab{height:27px;font-weight:550;white-space:nowrap}
+.tab-pill,.tabs:not(.has-pill) .tab.active{border-radius:7px;border:0}
+.provider-label,.setting-title{font-size:13px;font-weight:600}
+.model-grid{grid-template-columns:minmax(0,1fr);gap:0}
+.model-card,.model-card.imported,.model-exit-ghost{border-color:transparent;background:transparent;padding:13px 10px 13px 42px;gap:4px;border-radius:11px}
+.model-card+.model-card:after{content:"";position:absolute;top:-1px;left:42px;right:10px;height:1px;background:var(--mb-stroke-soft)}
+.model-card:before,.model-exit-ghost:before{content:"";position:absolute;top:15px;left:9px;width:19px;height:19px;border:1.4px solid var(--mb-stroke-strong);border-radius:50%;box-sizing:border-box}
+.model-card.imported:before,.model-card.checked:before{background:var(--mb-primary-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 10 3 3 7-7'/%3E%3C/svg%3E") center/18px no-repeat;border:0}
+.model-card:hover,.model-card.imported:hover{background:var(--mb-surface-2);border-color:transparent}
+.model-card.checked{background:var(--mb-selected-bg);border-color:var(--mb-selected-stroke)}
+.model-name{font-size:14px;letter-spacing:-.012em}
+.model-spec{gap:4px 7px}
+.metadata-divider{opacity:.62}
+.role-tag{color:var(--mb-accent);border:0;padding:1px 6px;border-radius:5px;background:var(--mb-selected-bg)}
+.imported .state-mark{color:var(--mb-accent)}
+.imported .state-mark:after{content:" ›";font-size:16px}
+.actions-bar{padding:12px 0 2px;margin-top:6px}
+.modal{border-radius:18px;box-shadow:0 22px 70px #0003,0 3px 12px #0001}
+.modal-head,.modal-foot{padding-block:14px}
+.modal-body{background:var(--mb-bg)}
+.setting-group,.probe-box,.adv-drawer{background:var(--mb-surface);border-color:transparent;border-radius:13px;box-shadow:var(--mb-shadow-card)}
+.setting-row{padding:13px 15px}
+.setting-sub{line-height:1.5;margin-top:3px}
+.setting-ctrl:has(#apiProtocol){width:min(53%,260px)}
+@media(max-width:580px){.setting-ctrl:has(#apiProtocol){width:100%}}
+.switch-track{border-color:transparent}
+.switch-thumb{box-shadow:0 1px 3px #0003}
+.effort-picker{margin:0;min-width:0;border:0;padding:13px 15px;border-block:1px solid var(--mb-stroke-soft)}
+.effort-head label{display:flex;align-items:center;cursor:pointer}
+.effort-head .switch-track{display:block}
+.effort-head input:disabled+.switch-track{opacity:.5;cursor:default}
+.effort-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.effort-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 7px}
+.effort-option{position:relative;min-width:0}
+.effort-option input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.effort-option span{display:block;text-align:center;font-size:12px;font-weight:550;line-height:30px;background:var(--mb-surface-2);border-radius:8px}
+.effort-option input:checked+span{background:var(--mb-selected-bg);color:var(--mb-accent);box-shadow:inset 0 0 0 1px var(--mb-selected-stroke)}
+.effort-option input:checked+span:before{content:"✓ ";font-weight:700}
+.effort-option input:disabled{cursor:default}
+.effort-option input:disabled:not(:checked)+span{opacity:.55}
+body :is(button,input,select,textarea,summary,[role=button]):focus-visible,.effort-option input:focus-visible+span,.switch-input:focus-visible+.switch-track{outline:2px solid var(--mb-accent);outline-offset:2px}
+@media(max-width:580px){
+  .hero-left{flex:1;gap:7px}.hero-right{margin-left:auto}
+  .hero-brand{width:100%}.card{padding:12px}
+  .setting-row,.effort-picker{padding:12px}
+  .model-card,.model-card.imported{padding-left:34px;padding-right:4px}
+  .model-card:before{left:4px}
+  .model-top{align-items:flex-start;gap:4px}
+  .service-icon,#versionBadge{display:none}
+  .shelf-left,.shelf-left .tabs{width:100%;min-width:0}
+  #viewTabs .tab{padding-inline:3px;flex:1}
+}
+@media(max-width:395px){
+  .effort-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tab span{margin-left:1px}.tab{font-size:11.5px}
+  .modal-foot{gap:5px}.modal-foot .btn{padding-inline:8px}
+}
 html.is-theme-switching *,html.is-theme-switching *::before,html.is-theme-switching *::after{transition:none!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}body.has-modal-depth > main{transform:none!important}}
 </style>
@@ -1310,6 +1404,7 @@ html.is-theme-switching *,html.is-theme-switching *::before,html.is-theme-switch
   <header class="hero">
     <div class="hero-left">
       <div class="hero-brand">
+        <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 17H7A5 5 0 0 1 7 7h2m6 0h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg></span>
         <h1>模型连接</h1>
       </div>
       <div class="tabs" id="mainNavTabs" role="tablist" aria-label="主视图">
@@ -1320,7 +1415,7 @@ html.is-theme-switching *,html.is-theme-switching *::before,html.is-theme-switch
         <span id="headerDot" class="dot paused"></span>
         <span id="connectionSummary">读取状态…</span>
       </button>
-      <span class="ver-pill" id="versionBadge">v1.4.8</span>
+      <span class="ver-pill" id="versionBadge">v1.5.0</span>
     </div>
 
     <div class="hero-right">
@@ -1344,6 +1439,7 @@ html.is-theme-switching *,html.is-theme-switching *::before,html.is-theme-switch
   <!-- Region 1: Compact Provider Bar -->
   <section class="card provider-card">
     <div class="provider-bar">
+      <span class="service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M6 7h3m-3 10h3"/></svg></span>
       <span class="provider-label">服务商</span>
       <div class="provider-select-wrap">
         <select id="provider" aria-label="选择已保存的服务商"></select>
@@ -1368,7 +1464,7 @@ html.is-theme-switching *,html.is-theme-switching *::before,html.is-theme-switch
         </div>
         <div>
           <label class="field-label" for="baseUrl"><span>API 地址 (HTTPS，支持根地址或 /v1)</span></label>
-          <input id="baseUrl" type="url" autocomplete="off" placeholder="https://api.example.com 或 .../v1" style="width:100%">
+          <input id="baseUrl" type="url" autocomplete="off" placeholder="https://api.example.com/v1" style="width:100%" aria-describedby="endpointHint"><span class="setting-sub" id="endpointHint">支持 HTTPS 和 HTTP。明文 HTTP 仅用于可信网络。</span>
         </div>
       </div>
       <div style="margin-top:10px">
@@ -1424,7 +1520,7 @@ html.is-theme-switching *,html.is-theme-switching *::before,html.is-theme-switch
   <section id="modelShelfCard" class="card">
     <div class="shelf-head">
       <div class="shelf-left">
-        <div class="tabs" id="viewTabs" role="tablist">
+        <div class="tabs" id="viewTabs" role="tablist" aria-label="筛选模型">
           <button type="button" class="tab active" data-tab="all" role="tab" aria-selected="true">当前服务 <span id="countAll">0</span></button>
           <button type="button" class="tab" data-tab="imported" role="tab" aria-selected="false">已挂载 <span id="countImported">0</span></button>
           <button type="button" class="tab" data-tab="available" role="tab" aria-selected="false">未导入 <span id="countAvailable">0</span></button>
@@ -1502,7 +1598,7 @@ html.is-theme-switching *,html.is-theme-switching *::before,html.is-theme-switch
 </main>
 
 <!-- Model Profile Modal -->
-<dialog id="modelDialog" class="modal">
+<dialog id="modelDialog" class="modal" aria-labelledby="dialogModel">
   <div class="modal-head">
     <div style="min-width:0">
       <h2 id="dialogModel"></h2>
@@ -1563,23 +1659,45 @@ html.is-theme-switching *,html.is-theme-switching *::before,html.is-theme-switch
       <div class="setting-row stack-sm"><div class="setting-copy"><label class="setting-title" for="displayName">显示名称</label><span class="setting-sub">同步至原生菜单，不改变上游模型 ID</span></div><div class="setting-ctrl"><input id="displayName" type="text" maxlength="80" placeholder="留空使用模型 ID" style="width:100%"></div></div>
       <div class="setting-row stack-sm"><div class="setting-copy"><label class="setting-title" for="apiProtocol">上游协议</label><span id="protocolHint" class="setting-sub">手动选择请求端点协议</span></div><div class="setting-ctrl"><select id="apiProtocol"><option value="chat-completions">Chat Completions (/v1/chat/completions)</option><option value="anthropic-messages">Anthropic Messages (/v1/messages)</option><option value="openai-responses">OpenAI Responses (/v1/responses)</option></select></div></div>
       <div class="setting-row stack-sm">
+        <div class="setting-copy"><label class="setting-title" for="thinkingSupport">思考能力</label><span class="setting-sub">选择不支持时，仅显示单个模型。</span></div>
+        <div class="setting-ctrl"><select id="thinkingSupport"><option value="auto">自动判断</option><option value="yes">支持</option><option value="no">不支持</option></select></div>
+      </div>
+      <div class="setting-row stack-sm">
         <div class="setting-copy">
-          <label class="setting-title" for="reasoning">推理强度</label>
-          <span class="setting-sub">控制 reasoning_effort 档位</span>
+          <label class="setting-title" for="reasoning">默认推理强度</label>
+          <span class="setting-sub">原生菜单首次展开时的默认档位</span>
         </div>
         <div class="setting-ctrl">
           <select id="reasoning">
             <option value="off">默认（不额外发送）</option>
             <option value="none">None（关闭思考）</option>
-            <option value="minimal">Minimal</option>
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-            <option value="xhigh">XHigh</option>
-            <option value="max">Max</option>
+            <option value="minimal">极低 (Minimal)</option>
+            <option value="low">低 (Low)</option>
+            <option value="medium">中 (Medium)</option>
+            <option value="high">高 (High)</option>
+            <option value="xhigh">极高 (XHigh)</option>
+            <option value="max">最大 (Max)</option>
           </select>
         </div>
       </div>
+
+      <fieldset class="effort-picker" aria-labelledby="effortTitle" aria-describedby="effortSummary">
+        <div class="effort-head">
+          <label id="effortTitle" class="setting-title" for="menuEnabled">原生菜单推理档位</label>
+          <label><input id="menuEnabled" class="switch-input" role="switch" type="checkbox" aria-labelledby="effortTitle" aria-controls="effortOptions"><span class="switch-track"><span class="switch-thumb"></span></span></label>
+        </div>
+        <div class="effort-choices" id="effortOptions" hidden>
+          <label class="effort-option"><input type="checkbox" value="off"><span>不指定</span></label>
+          <label class="effort-option"><input type="checkbox" value="none"><span>关闭</span></label>
+          <label class="effort-option"><input type="checkbox" value="minimal"><span>极低</span></label>
+          <label class="effort-option"><input type="checkbox" value="low"><span>低</span></label>
+          <label class="effort-option"><input type="checkbox" value="medium"><span>中</span></label>
+          <label class="effort-option"><input type="checkbox" value="high"><span>高</span></label>
+          <label class="effort-option"><input type="checkbox" value="xhigh"><span>极高</span></label>
+          <label class="effort-option"><input type="checkbox" value="max"><span>最大</span></label>
+        </div>
+        <div class="setting-sub" id="effortSummary" aria-live="polite"></div>
+      </fieldset>
 
       <label class="setting-row clickable" for="supportsImages">
         <div class="setting-copy">

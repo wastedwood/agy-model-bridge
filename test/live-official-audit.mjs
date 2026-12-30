@@ -55,6 +55,7 @@ const captureScript = `(async()=>{
     hooks:!!window.__agyNativeModelHooks,hookVersion:window.__agyNativeModelHooks?.version,
     officialCount:models.length,allOfficialEnabled:models.every(m=>m.disabled!==true),
     modelIds:(store.getState()?.userStatus?.cascadeModelConfigData?.clientModelConfigs||[]).map(m=>m.modelId),
+    groupKeys:Object.keys(store.getState()?.userStatus?.cascadeModelConfigData?.groupedModels||{}).sort(),
     roleState:sort(roleState),roleParsed:parsed,officialRoleParsed:officialRole?.payload?.case==='string'?JSON.parse(officialRole.payload.value):null,
     activeEndpoint:window.__agyNativeModelHooks?.activeEndpoint||null,compatibility:native.diagnostics},(_k,v)=>typeof v==='bigint'?v.toString():v);
 })()`;
@@ -100,6 +101,7 @@ try {
     officialModelGenerationCalls:counters.officialGenerations-requested.officialGenerations,
     thirdPartyRequests:counters.thirdPartyRequests-requested.thirdPartyRequests,
     originalEnableState:initiallyEnabled,
+    rendererAccountStableAcrossRefresh:[attached,reapplied,directAfter].every(x=>compareOfficialAccountSnapshots(directBefore.storeAccount,x.storeAccount).stable.length===0),
     accountAndEntitlementsIdentical:accountComparisons.every(x=>x.stable.length===0),
     accountStoreMatchesOfficial:storeComparisons.every(x=>x.stable.length===0),
     accountChangedFieldPaths:[...new Set(accountComparisons.flatMap(x=>x.stable))],
@@ -116,7 +118,9 @@ try {
     unrelatedRoleFlagsUnchanged:digest(roleAccount(directBefore.roleState))===digest(roleAccount(attached.roleState)),
     officialRolesPreserved:Boolean(officialRolesPreserved),authorizedRolesMatch:Boolean(authorizedRolesMatch),
     roleStateRestoredOnPause:digest(directBefore.roleState)===digest(directAfter.roleState),
-    hooksRemovedOnPause:!directAfter.hooks,externalModelsRemovedOnPause:!directAfter.modelIds.some(id=>roles.externalIds.includes(id)),
+    hooksRemovedOnPause:!directAfter.hooks,externalModelsRemovedOnPause:!directAfter.modelIds.some(id=>id.startsWith('agy-native-')),
+    externalGroupsRemovedOnPause:!directAfter.groupKeys.some(id=>id.startsWith('agy-native-')),
+    officialGroupsPreserved:[attached,reapplied,directAfter].every(x=>digest(x.groupKeys.filter(id=>!id.startsWith('agy-native-')))===digest(directBefore.groupKeys)),
     hookRecordedEndpointOnOfficialWhenIdle:Boolean(expectedOfficial)&&attached.activeEndpoint===expectedOfficial&&reapplied.activeEndpoint===expectedOfficial,
     currentHookInstalled:[attached,reapplied].every(stage=>stage.hookVersion===HOOK_VERSION),
     quotaBalancesAndLimitsIdentical:quotaBalanceChanges.length===0,quotaBalanceChangedFieldPaths:quotaBalanceChanges,

@@ -10,9 +10,9 @@ Sidecar 提供管理界面代理并巡检后台版本。守护服务持有独立
 
 `sidebar.mjs` 与 `native-cdp.mjs` 在同一 CDP 连接中枚举顶层词法绑定（词法列表为空时从实际 React provider 闭包只读发现候选）并执行注入脚本。`native-renderer.mjs` 同时检查所供绑定和 window 的普通数据属性：slice 常为 `const` 或闭包局部变量，全局 provider 和辅助函数也可能是 `var` 或函数声明，不能只枚举其中一种。
 
-原生服务、Redux store 和偏好 provider 从 React provider 的能力定位。账号更新器要求唯一的 `userStatus` slice、reducer 及 `userStatus/setUserStatus` action；不向真实 store 提交试探动作。闭包发现兼容双参数透明转发根 reducer 包装，沿捕获目标继续核对 Redux 契约；按 renderer 内实际函数身份去重，不能用 CDP objectId 或源码相同来替代身份判断。模型缓存按“包含模型读取与缓存时效逻辑的函数 → 同参缓存访问函数 → WeakMap”的关系定位，兼容空缓存，不执行找到的函数，也不删除仅因条目形状相似而匹配的其他缓存。Orchestrator provider 根据状态读写能力和明确的角色条目定位。
+原生服务、Redux store 和偏好 provider 从 React provider 的能力定位。账号更新器要求唯一的 `userStatus` reducer。旧版定位原生 action，2.43.1 通过内层闭包定位 reducer，使用标准 `userStatus/setUserStatus` action 做独立正反例预检，不向真实 store 提交试探动作。闭包发现兼容双参数透明转发根 reducer 包装，沿捕获目标继续核对 Redux 契约；按 renderer 内实际函数身份去重，不能用 CDP objectId 或源码相同来替代身份判断。2.43.1 的模型 RPC 显式强制刷新。旧版模型缓存按“包含模型读取与缓存时效逻辑的函数 → 同参缓存访问函数 → WeakMap”的关系定位，兼容空缓存，不执行找到的函数，也不删除仅因条目形状相似而匹配的其他缓存。Orchestrator provider 根据状态读写、订阅能力和明确的角色条目定位。Context 未提供时，在 2.43.1 中按已核验的专用原型查找并缓存实例，挂载后从内存状态读回授权角色。
 
-刷新时清除已定位的模型缓存、读取目录，再以独立 payload 对原生 reducer 预检。2.37.0 的 reducer 会复用内容相同的状态、补写符号字段，并可能冻结输入，预检对象不能随后复用于 dispatch。提交前后都检查账号字段引用、内容及目录 ID 顺序。暂停先恢复各窗口官方端点，再清理模型目录与本地角色扩展；目录定位失败不会阻止此前的端点恢复，清理未完成会报告错误。
+刷新时按宿主契约清除已定位的模型缓存或使用强制刷新 RPC 读取目录，再以独立 payload 对原生 reducer 预检。2.37.0 的 reducer 会复用内容相同的状态、补写符号字段，并可能冻结输入，预检对象不能随后复用于 dispatch。提交前后都检查账号字段引用、内容及目录 ID 顺序。暂停先恢复各窗口官方端点，再清理模型目录与本地角色扩展；目录定位失败不会阻止此前的端点恢复，清理未完成会报告错误。
 
 该定位适配压缩名称变化，不保证任意内部结构变更都能兼容。模型缓存算法或 bundle 封装方式改变时可能拒绝接入。验证记录见 `native-compatibility.md`。
 
@@ -39,6 +39,21 @@ Sidecar 提供管理界面代理并巡检后台版本。守护服务持有独立
 `native-model-state.mjs` 只更新模型相关目录与显式 Orchestrator 角色。官方账号对象和无关字段保持原有引用；合并模型目录时保留已存在官方模型的最新 `quotaInfo` 引用，避免较早的目录响应覆盖并发到达的官方余额刷新。外部目录顺序按保存数组同步。
 
 `ProtocolTurnStateStore` 使用会话 ID、档位 alias、协议和调用 ID 形成隔离键。最多保留 512 个续接项，读取与保存均克隆对象；无有效作用域时不保存。状态仅存在内存，重启或淘汰后不可恢复，不属于持久化会话保证。
+
+## 原生推理强度菜单
+
+管理页通过模型参数中的「默认推理强度」和「原生菜单推理档位」分开控制初始值与可选项。`menuEfforts` 为空数组时始终使用单行模型，非空时按固定顺序去重并包含默认档，至少两档。字段缺省时，仅对 Chat Completions 中已设置 low、medium、high 或 xhigh 的 DeepSeek V4 系列预置这四档。明确标为不支持思考时不展开。预置不代表已探测供应商的实际支持范围。
+
+- 每个配置保留原 alias。原生组键沿用该 alias 派生的基础 ID，各选项使用 `<基础 ID>-<档位>`。首次展开时旧编号转移给原默认档，后续调换默认值不重排已分配的档位。历史基础 ID 仍可解析为原配置。
+- `injectCatalogue` 在官方目录副本上追加各档与 `groupedModels`，沿用 M1200–M1649（枚举 2200–2649）分配池，避开官方编号和已有占位。编号不足时整个注入失败。仅在成功后更新槽位文件。
+- 会话、分支与混合编排保存完整变体 ID。执行和规划权限分别从基础配置继承。发往供应商的模型名始终是原始 ID，思考配置按变体覆盖。用量按 alias、协议和档位拆分，历史无档位记录保持原有含义。
+- 管理页沿用原生 HTML 表单与对话框、亮暗语义色和无模糊背景。桌面与窄屏共享分段导航、分组列表、焦点环和减少动态效果设置。
+
+| 协议 | 选择档位后的请求 |
+| --- | --- |
+| Chat Completions | `reasoning_effort` 使用所选值。off 不额外传强度，none 传字符串 none。 |
+| Responses | `reasoning.effort` 使用所选值，max 映射 xhigh，off 不指定 effort。 |
+| Messages | none 显式关闭。自适应模型的 minimal 映射 low，xhigh 与 max 在 Opus 映射 max，在其他自适应模型映射 high。其余模型使用预算思考，受最大输出限制。强制工具模式会去掉 thinking。 |
 
 ## 用量与效率
 

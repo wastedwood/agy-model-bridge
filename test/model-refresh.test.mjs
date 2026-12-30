@@ -17,3 +17,38 @@ test('catalogue fetch failure restores official endpoint before reporting an err
 test('missing imported model restores official transport without publishing a partial model list',async()=>{const f=setup({badCount:true});await assert.rejects(refreshNativeModelEndpoint(f.options),/目录与已导入模型不符/);assert.deepEqual(f.calls,[local,official]);assert.equal(f.store.getState().userStatus.cascadeModelConfigData.clientModelConfigs.length,1)});
 test('unexpected account mutation is reverted and official transport restored',async()=>{const f=setup({badReducer:true});await assert.rejects(refreshNativeModelEndpoint(f.options),/账号状态保护/);assert.deepEqual(f.calls,[local,official]);assert.deepEqual(f.store.getState().userStatus.permissions,{original:true})});
 test('unknown renderer reducer is rejected before touching transport or account',async()=>{const f=setup();f.options.reducer=null;await assert.rejects(refreshNativeModelEndpoint(f.options),/未定位到唯一的原生 userStatus 更新器/);assert.deepEqual(f.calls,[])});
+
+test('reject stale external IDs in either official response before dispatch',async()=>{
+  for (const stale of ['available','config']){
+    const f=setup(), o=f.options;
+    o.endpoint=official;
+    o.externalIds=[];
+    o.cache=null;
+    if(stale==='available')o.client.getCascadeModelConfigData=async()=>({clientModelConfigs:[{modelId:'official'}]});
+    else o.core.cloudCodeService.getAvailableModels=async()=>({models:{official:{}}});
+    o.store.dispatch=()=>assert.fail('unexpected dispatch');
+    await assert.rejects(refreshNativeModelEndpoint(o),/官方目录仍包含第三方模型/);
+  }
+});
+
+test('synthetic action requires both isolated positive and negative reducer controls',async()=>{
+  for(const mode of ['ignored','unconditional','valid']){
+    const f=setup(), o=f.options;
+    let dispatches=0;
+    const dispatch=o.store.dispatch;
+    o.store.dispatch=a=>{dispatches++;assert.ok(!JSON.stringify(a.payload.cascadeModelConfigData).includes('agy-native-preflight'));dispatch(a)};
+    o.reducer={
+      syntheticAction:true,
+      actions:{setUserStatus:payload=>({type:'userStatus/setUserStatus',payload})},
+      reducer:(s,a)=>mode==='unconditional'||(mode==='valid'&&a.type==='userStatus/setUserStatus')?a.payload:s,
+    };
+    if(mode==='valid'){
+      await refreshNativeModelEndpoint(o);
+      assert.equal(dispatches,1);
+    }else{
+      await assert.rejects(refreshNativeModelEndpoint(o),/action 预检/);
+      assert.deepEqual(f.calls,[]);
+      assert.equal(dispatches,0);
+    }
+  }
+});

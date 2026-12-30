@@ -48,7 +48,7 @@
 
 - **Windows 10 / 11**（凭据加密依赖 Windows DPAPI，暂不支持 macOS / Linux）。
 - **Node.js >= 22** 并加入 `PATH`；纯内置标准库实现，无需执行 `npm install`。
-- **Antigravity**（已验证 `2.37.0`–`2.42.0` 的兼容定位及目录挂载；详细验证分层与范围见[宿主兼容指南](docs/native-compatibility.md)）。
+- **Antigravity**（已验证 `2.37.0`–`2.43.1` 的兼容定位及目录挂载；详细验证分层与范围见[宿主兼容指南](docs/native-compatibility.md)）。
 
 ### 安装
 
@@ -177,7 +177,7 @@ node manage.mjs detach
 node --test test/*.test.mjs
 ```
 
-自动化测试在隔离临时目录内使用合成响应运行，不调用真实付费上游。`node test/live-official-audit.mjs --live-readonly` 用于实机无生成对照审计并自动恢复原启用状态；`node test/live-native-smoke.mjs --live-paid` 会调用已保存第三方模型验证原生工具往返（可能产生渠道费用）。详细机制见 [docs/architecture.md](docs/architecture.md)、[docs/native-compatibility.md](docs/native-compatibility.md) 与 [SECURITY.md](SECURITY.md)。
+自动化测试在隔离临时目录内使用合成响应运行，不调用真实付费上游。`node test/live-official-audit.mjs --live-readonly` 用于实机无生成对照审计并自动恢复原启用状态；`node test/live-native-smoke.mjs --live-paid` 会调用已保存第三方模型验证原生工具往返（可能产生渠道费用）。详细机制见 [docs/architecture.md](docs/architecture.md)、[docs/native-compatibility.md](docs/native-compatibility.md)、[CHANGELOG.md](CHANGELOG.md) 与 [SECURITY.md](SECURITY.md)。
 
 ## 开源协议
 

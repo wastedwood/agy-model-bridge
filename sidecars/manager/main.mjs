@@ -240,7 +240,7 @@ if (isMainModule) {
         endpointApplied = true;
         sharedEndpoint=result.pages.every(p=>p.parkedOfficial)?officialEndpoint:proxy.url;
         for (const p of result.pages) {
-          if (p.imported.length !== selected.length) throw new Error('原生目录返回的模型数与配置不符，请检查客户端版本');
+          if (p.imported.length !== expectedIds.length) throw new Error('原生目录返回的模型数与配置不符，请检查客户端版本');
           corsOrigins.add(p.origin);
         }
         const hookRes = await installNativeHooks({
@@ -263,9 +263,10 @@ if (isMainModule) {
           attached: true,
           parkedOfficial: hookRes.every(h => h.activeEndpoint === officialEndpoint),
           officialEndpoint,
-          modelCount: result.pages[0]?.imported?.length || 0,
+          modelCount: selected.length,
+          variantCount: expectedIds.length,
           error: '',
-          pages: result.pages.map(p => ({origin: p.origin, modelCount: p.modelCount, imported: p.imported, compatibility: p.compatibility})),
+          pages: result.pages.map(p => ({origin: p.origin, modelCount: p.modelCount, imported: p.imported, rolesSynced: p.rolesSynced, nativeGroupsReceived:p.nativeGroupsReceived, compatibility: p.compatibility})),
         };
         atomicJson(join(root, 'native-settings.json'), {enabled: true});
         // Our own refresh echoes are harmless only when every window parked official.

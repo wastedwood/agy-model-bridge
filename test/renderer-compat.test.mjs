@@ -167,3 +167,37 @@ test('equal-content native reducer and schema normalization work without referen
   assert.equal(dispatches,1);
   assert.equal(state.userStatus.userTier,tier);
 });
+
+test('forced RPC bypasses WeakMaps and discovers direct Context providers by identity',()=>{
+  const f=fixture();
+  runInContext(`
+    zJd=null;
+    core.cloudCodeService.getAvailableModels=async()=>rpc.getAvailableModels(schema(message,{forceRefresh:!0}));
+    anchor.__reactFiber$test.return.return={tag:10,memoizedProps:{value:Ij.stateProvider}};
+  `,f.context);
+  const found=f.resolve();
+  assert.equal(found.diagnostics.resolver,'semantic-runtime-v2');
+  assert.equal(found.diagnostics.modelCache,'forceRefresh');
+  assert.equal(found.cache,null);
+  assert.equal(found.diagnostics.orchestratorProvider,'@context');
+  assert.equal(found.mendelProvider.stateProvider,runInContext('Ij.stateProvider',f.context));
+  runInContext('Ij={stateProvider:{...Ij.stateProvider}}',f.context);
+  assert.throws(()=>f.resolve(),/provider 存在歧义/);
+  assert.equal(runInContext('writes+endpoints.length',f.context),0);
+});
+
+test('refresh false or unrelated flag cannot bypass required legacy cache',()=>{
+  const f=fixture();
+  runInContext('zJd=null; core.cloudCodeService.getAvailableModels=async()=>rpc.getAvailableModels({forceRefresh:false})',f.context);
+  assert.throws(()=>f.resolve(),/缓存调用关系/);
+  runInContext('core.cloudCodeService.getAvailableModels=async()=>({forceRefresh:true})',f.context);
+  assert.throws(()=>f.resolve(),/缓存调用关系/);
+});
+
+test('empty role hint cannot hide a subsequently discovered provider',()=>{
+  const f=fixture();
+  runInContext('const saved=Ij; Ij=null',f.context);
+  assert.equal(f.resolve().diagnostics.orchestratorProvider,null);
+  runInContext('Ij=saved',f.context);
+  assert.equal(f.resolve('inspect').diagnostics.orchestratorProvider,'Ij');
+});

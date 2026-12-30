@@ -938,6 +938,8 @@ function renderModels({animate = false, animateTabs = false, keyboard = false, m
     card.setAttribute('role', 'button'); card.tabIndex = 0;
     card.className = 'model-card' + (m ? ' imported' : isChecked ? ' checked' : '') + (card.classList.contains('is-moving') ? ' is-moving' : '');
     card.setAttribute('aria-label', `${m?.displayName || name} ${m ? '调整参数' : '勾选导入'}`);
+    if (m) card.setAttribute('aria-haspopup','dialog');
+    else card.setAttribute('aria-pressed',String(isChecked));
     card.onkeydown = e => {if (e.target === card && ['Enter', ' '].includes(e.key)) {e.preventDefault(); card.click();}};
     card.onclick = e => {
       if (pending || e.target.closest('.order-group, .order-btn')) return;
@@ -956,7 +958,7 @@ function renderModels({animate = false, animateTabs = false, keyboard = false, m
 
     const mark = document.createElement('span');
     mark.className = 'state-mark';
-    mark.textContent = m ? '已挂载' : isChecked ? '已选' : '选择';
+    mark.textContent = m ? '参数' : isChecked ? '已选' : '选择';
     const right = document.createElement('div'); right.className = 'model-top-right';
     if (m && activeTab === 'imported' && !q) {
       const index = state.selected.findIndex(x => x.alias === m.alias), order = document.createElement('span'); order.className = 'order-group';
@@ -1001,7 +1003,9 @@ function renderModels({animate = false, animateTabs = false, keyboard = false, m
     if (cfg.supportsImages) addSeg('视觉', ' ');
     if (m?.allowOrchestratorExecutor === true) addSeg('执行', 'role-tag');
     if (m?.allowOrchestratorPlanner === true) addSeg('规划', 'role-tag');
-    if (m && m.reasoningEffort && m.reasoningEffort !== 'off') {
+    if (m?.effectiveMenuEfforts?.length) {
+      addSeg(`推理 ${m.effectiveMenuEfforts.length} 档`, 'role-tag');
+    } else if (m && m.reasoningEffort && m.reasoningEffort !== 'off') {
       addSeg(`推理 ${m.reasoningEffort}`, 'mono');
     }
     const epTypes = metaInfo.endpointTypes?.length ? metaInfo.endpointTypes : m?.endpointTypes || [];
@@ -1469,7 +1473,10 @@ function openModel(m, triggerCard = null) {
   $('dialogProviderBadge').textContent = providerShortLabel(m.providerId);
   const detectedContext = m.providerId === current ? metadata[m.model]?.detectedContextTokens : null;
   $('configSourceTag').textContent = sourceLabel(m.configSource, detectedContext);
+  $('thinkingSupport').value = m.supportsThinking === true ? 'yes' : m.supportsThinking === false ? 'no' : 'auto';
   $('reasoning').value = m.reasoningEffort || 'off';
+  $('reasoning').disabled = m.supportsThinking === false;
+  configureEfforts(m);
   $('context').value = m.maxInputTokens;
   $('output').value = m.maxOutputTokens;
   syncCapacityPreviews();
@@ -1644,6 +1651,8 @@ $('dialogSave').onclick = () =>
       allowOrchestratorPlanner: $('allowOrchestratorPlanner').checked,
       configSource,
       reasoningEffort: $('reasoning').value,
+      menuEfforts: readEfforts(),
+      supportsThinking: ({yes:true,no:false,auto:'auto'})[$('thinkingSupport').value],
       temperature: $('temperatureEnabled').checked ? Number($('temperature').value) : null,
       topP: $('topP').value.trim() === '' ? null : Number($('topP').value),
       extraParams: extras,
@@ -1691,7 +1700,52 @@ function updateProtocolHint(m) {
   $('maxTokensMode').disabled = !isChat; $('includeUsage').disabled = !isChat;
   $('maxTokensMode').title = isChat ? '' : '原生协议自动使用自身输出字段';
 }
-$('apiProtocol').onchange = () => {const m = state.selected.find(x => x.alias === editing); if(m) updateProtocolHint(m);};
+function effortInputs() {
+  return [...$('effortOptions').querySelectorAll('input')];
+}
+function configureEfforts(m) {
+  const levels = m.effectiveMenuEfforts || m.menuEfforts || [];
+  $('menuEnabled').disabled = m.supportsThinking === false;
+  $('menuEnabled').checked = !$('menuEnabled').disabled && levels.length >= 2;
+  for (const box of effortInputs()) box.checked = (levels.length ? levels : ['low','medium','high']).includes(box.value);
+  updateEfforts();
+}
+function updateEfforts() {
+  const toggle = $('menuEnabled'), selected = $('reasoning').value;
+  $('effortOptions').hidden = !toggle.checked;
+  const levels = effortInputs();
+  for (const box of levels) {
+    box.disabled = box.value === selected;
+    if (box.disabled) box.checked = true;
+  }
+  const count = levels.filter(box=>box.checked).length;
+  const protocol = $('apiProtocol').value;
+  const hint = protocol === 'anthropic-messages' ? '关闭会禁用思考，其余强度按模型映射到自适应思考或预算，部分档位效果相同。' :
+    protocol === 'openai-responses' ? '发送 reasoning.effort，最大映射到极高。' : '发送 reasoning_effort，支持范围取决于渠道。';
+  $('effortSummary').textContent = toggle.disabled ? '该模型已标为不支持思考。' :
+    !toggle.checked ? '开启后可在原生模型列表中直接切换强度。' :
+    count < 2 ? '请再选择一个档位。' : `已选 ${count} 档。${hint}`;
+}
+function readEfforts() {
+  if (!$('menuEnabled').checked) return [];
+  const selected = effortInputs().filter(box=>box.checked).map(box=>box.value);
+  if (selected.length < 2) throw Error('原生菜单至少需要两个档位');
+  return selected;
+}
+$('thinkingSupport').onchange = () => {
+  const disabled = $('thinkingSupport').value === 'no';
+  $('menuEnabled').disabled = disabled;
+  if (disabled) {
+    $('menuEnabled').checked = false;
+    $('reasoning').value = 'off';
+  }
+  $('reasoning').disabled = disabled;
+  updateEfforts();
+};
+$('menuEnabled').onchange = updateEfforts;
+$('effortOptions').onchange = updateEfforts;
+$('reasoning').onchange = updateEfforts;
+$('apiProtocol').onchange = () => {updateEfforts();const m = state.selected.find(x => x.alias === editing); if(m) updateProtocolHint(m);};
 $('customInputPrice').oninput = $('customOutputPrice').oninput = updateAdvancedBadge;
 async function moveModel(alias, offset) {
   await busy(async () => {
@@ -1901,7 +1955,7 @@ function renderUsage(data, {animate = false} = {}) {
   }
   const nextRows = [];
   for (const m of ranks) {
-    const rankKey = `${m.providerId || m.providerName}::${m.model || m.displayName}::${m.protocol}`;
+    const rankKey = `${m.providerId || m.providerName}::${m.alias || m.model || m.displayName}::${m.protocol}::${m.menuSuffix || ''}`;
     const row = prevRows.get(rankKey) || el('div','rank-row'), copy = el('div','rank-copy'), right = el('div','rank-right');
     row.dataset.rankKey = rankKey;
     copy.append(el('div','model-name',m.displayName),el('div','usage-sub',`${m.providerName} / ${protocolLabel(m.protocol)}`),el('div','usage-sub',`${formatTokens(m.totalTokens)} Token / ${m.requests} 次 / 缓存 ${pct(m.cacheHitRate)} / ${latency(m.avgTtftMs)} / ${speed(m.avgTokPerSec)} tok/s`));
